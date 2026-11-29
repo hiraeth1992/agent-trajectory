@@ -265,6 +265,7 @@ failures never block agent sessions.
 | --- | --- |
 | `agent-trajectory` | Start or reuse an instance and open the page |
 | `agent-trajectory start --no-open` | Start the local service only |
+| `agent-trajectory show` | Ask the running instance to open its page and print its address; fails without starting anything when no instance is running |
 | `agent-trajectory doctor` | Check all eight sources and hook status |
 | `agent-trajectory setup` | Save source paths interactively |
 | `agent-trajectory install-hooks` | Install DSH, Codex, and ZCode activation |
@@ -336,6 +337,9 @@ as unified facts.
 
 - The service binds only to `127.0.0.1` and validates the Host header, port,
   and remote address.
+- Browser access requires a session cookie. `GET /api/health` is the only
+  exception: it returns just the process ID and busy flag so that a local
+  launcher (WorkbenchHub) can probe liveness, under the same Host and port checks.
 - The client can submit only a source and opaque session ID, never an arbitrary
   local path.
 - File-based sources scan only allowlisted files under configured roots;
@@ -371,6 +375,8 @@ For a production build and launch:
 npm run build
 npm start
 ```
+
+When launched by WorkbenchHub (with `WORKBENCH_HUB_FILE` set), the service stops itself once the hub exits.
 
 Common environment variables:
 

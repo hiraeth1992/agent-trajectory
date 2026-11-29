@@ -291,7 +291,7 @@ describe('multi-source API', () => {
 
     const health = await fetch(`${base}/api/health`)
     expect(health.status).toBe(200)
-    expect(await health.json()).toEqual({ ok: true })
+    expect(await health.json()).toEqual({ ok: true, pid: process.pid, busy: false })
   })
 
   it('exposes anonymous local cache and worker metrics', async () => {

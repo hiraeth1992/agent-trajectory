@@ -12,6 +12,7 @@ export function WorkspaceNav({
   return (
     <div className="workspace-brand-nav">
       <div className="brand">
+        <Activity size={18} aria-hidden="true" />
         <span>Agent Trajectory</span>
       </div>
       <nav className="workspace-tabs" aria-label="顶层工作区">

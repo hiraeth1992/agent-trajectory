@@ -5,6 +5,7 @@ import path from 'node:path'
 export interface RuntimeState {
   hookToken: string
   pid: number
+  sessionToken?: string
   startedAt: string
   url: string
 }
@@ -131,10 +132,15 @@ function validState(value: unknown): RuntimeState | undefined {
     || (url.hostname !== '127.0.0.1'
       && url.hostname !== 'localhost'
       && url.hostname !== '[::1]')) return undefined
+  const sessionToken = typeof source.sessionToken === 'string'
+    && source.sessionToken !== ''
+    ? source.sessionToken
+    : undefined
   return {
     pid: source.pid,
     url: url.origin,
     hookToken: source.hookToken,
+    ...(sessionToken === undefined ? {} : { sessionToken }),
     startedAt: source.startedAt,
   }
 }

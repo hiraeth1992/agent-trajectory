@@ -65,6 +65,11 @@ import {
   defaultCasebookFile,
   EvaluationCasebookStore,
 } from './evaluation/casebook'
+import type { SupervisorTuning, WorkbenchHubProcess, WorkbenchHubWatch } from './supervisor'
+import {
+  waitForWorkbenchHub,
+  watchWorkbenchHub,
+} from './supervisor'
 import type {
   BadcaseDecision,
 } from '../src/evaluation-types'
@@ -78,6 +83,7 @@ type Command =
   | 'install-hooks'
   | 'open'
   | 'setup'
+  | 'show'
   | 'start'
   | 'uninstall-hooks'
 
@@ -104,6 +110,8 @@ interface CliArguments {
   source?: SourceId
   sessionId?: string
   sourcePaths: SourcePathOverrides
+  /** `WORKBENCH_HUB_FILE` 的值；只有设置了这个变量才启用工作台中心存活检查。 */
+  workbenchHubFile?: string
 }
 
 const distributionRoot = path.dirname(fileURLToPath(import.meta.url))
@@ -248,12 +256,18 @@ export function parseCliArguments(
     'install-hooks',
     'open',
     'setup',
+    'show',
     'start',
     'uninstall-hooks',
   ].includes(commandValue)) {
     throw new Error(`unknown command: ${commandValue}`)
   }
   const command = commandValue as Command
+  // 空字符串不算设置：它不是绝对路径，按“未启用存活检查”处理
+  const hubFile = environment.WORKBENCH_HUB_FILE
+  const workbenchHubFile = hubFile === undefined || hubFile === ''
+    ? undefined
+    : hubFile
   const calibrateAction = command === 'calibrate'
     && (positionals[1] === 'prepare' || positionals[1] === 'agreement')
     ? positionals[1]
@@ -366,6 +380,8 @@ export function parseCliArguments(
     source: selectedSource,
     sessionId,
     sourcePaths,
+    // 未设置时不产出这个键，解析结果与启用存活检查之前完全一致
+    ...(workbenchHubFile === undefined ? {} : { workbenchHubFile }),
   }
 }
 
@@ -386,7 +402,11 @@ function sessionPath(source: SourceId, sessionId: string): string {
   return `/?${search}`
 }
 
-async function runningState(dataRoot: string) {
+/**
+ * 判断是否已有运行中的实例：状态文件存在且 ping 得通才返回它，否则返回 undefined。
+ * `show` 只作用于返回的实例，绝不据此启动新实例。
+ */
+export async function runningState(dataRoot: string) {
   const state = await readRuntimeState(dataRoot)
   if (state === undefined) return undefined
   try {
@@ -460,7 +480,10 @@ async function forwardHook(
   if (!response.ok) throw new Error(`session activation failed (${response.status})`)
 }
 
-async function start(arguments_: CliArguments): Promise<void> {
+async function start(
+  arguments_: CliArguments,
+  supervisor: SupervisorTuning,
+): Promise<void> {
   const existing = await runningState(arguments_.dataRoot)
   if (existing !== undefined) {
     if (!arguments_.noOpen) {
@@ -490,9 +513,23 @@ async function start(arguments_: CliArguments): Promise<void> {
       console.log(`Agent Trajectory is already running: ${rechecked.url}`)
       return
     }
+    // 由工作台中心拉起时，拿到运行锁之后、监听端口之前先等它就绪。
+    // 等不到就在这里抛错：此时没有监听中的服务，也没写过 runtime.json，锁由 finally 释放。
+    const hubFile = arguments_.workbenchHubFile
+    let hub: (WorkbenchHubProcess & { file: string }) | undefined
+    if (hubFile !== undefined) {
+      hub = { ...await waitForWorkbenchHub({ ...supervisor, file: hubFile }), file: hubFile }
+      console.log(
+        `已连接工作台中心（WorkbenchHub，pid ${hub.pid}）；它退出后本工作台会自行停止。`,
+      )
+    }
     const paths = await resolvedPaths(arguments_)
     const hookToken = randomBytes(32).toString('base64url')
-    const browserSession = new BrowserSession()
+    // 能走到这里说明运行实例不存在(已被 ping 检查拦截),状态文件若仍在则是异常退出残留:
+    // 复用其会话令牌,让浏览器 Cookie 在自启恢复后继续有效;正常退出会清除状态文件并换新令牌
+    const sessionToken = (await readRuntimeState(arguments_.dataRoot))?.sessionToken
+      ?? randomBytes(32).toString('base64url')
+    const browserSession = new BrowserSession(sessionToken)
     const activations = new SessionActivationHub(hookToken)
     configureWorkerLocations()
     let server: AgentTrajectoryServer | undefined
@@ -533,6 +570,7 @@ async function start(arguments_: CliArguments): Promise<void> {
       pid: process.pid,
       url: server.url,
       hookToken,
+      sessionToken,
       startedAt: new Date().toISOString(),
     })
     console.log(`Agent Trajectory: ${server.url}`)
@@ -540,19 +578,54 @@ async function start(arguments_: CliArguments): Promise<void> {
 
     await new Promise<void>((resolve, reject) => {
       let closing = false
+      let watch: WorkbenchHubWatch | undefined
       const close = () => {
         if (closing) return
         closing = true
+        watch?.stop()
         void server!.close()
           .then(() => removeRuntimeState(arguments_.dataRoot, process.pid))
           .then(resolve, reject)
       }
       process.once('SIGINT', close)
       process.once('SIGTERM', close)
+      // 服务已起、runtime.json 已写出，开始巡检；工作台中心消失走与 SIGTERM 相同的 close()
+      if (hub !== undefined) {
+        watch = watchWorkbenchHub(hub, reason => {
+          console.log(`工作台中心已退出，工作台停止（${reason}）。`)
+          close()
+        }, { ...supervisor, file: hub.file })
+      }
     })
   } finally {
     await lock.release()
   }
+}
+
+const NOT_RUNNING = [
+  'Agent Trajectory is not running.',
+  'This command never starts a new instance; start it from WorkbenchHub',
+  'or run: agent-trajectory start --no-open',
+].join(' ')
+
+/**
+ * 让运行中的实例打开浏览器页面并打印地址。网页有 Cookie 门禁，外部程序（如工作台中心）
+ * 不能直接打开裸地址，所以必须经由实例签发一次性启动链接。
+ */
+async function show(arguments_: CliArguments): Promise<void> {
+  const state = await runningState(arguments_.dataRoot)
+  if (state === undefined) throw new Error(NOT_RUNNING)
+  let response: Response
+  try {
+    response = await requestRuntime(state, '/api/integrations/show')
+  } catch {
+    // ping 之后实例刚好退出
+    throw new Error(NOT_RUNNING)
+  }
+  if (!response.ok) {
+    throw new Error(`Agent Trajectory did not open its page (${response.status})`)
+  }
+  console.log(`Agent Trajectory: ${state.url}`)
 }
 
 function statusLine(status: SourceStatus, sourcePath: string): string {
@@ -946,14 +1019,18 @@ async function updateHooks(
   }
 }
 
-export async function runCli(arguments_ = process.argv.slice(2)): Promise<void> {
+export async function runCli(
+  arguments_ = process.argv.slice(2),
+  supervisor: SupervisorTuning = {},
+): Promise<void> {
   const parsed = parseCliArguments(arguments_)
-  if (parsed.command === 'start') await start(parsed)
+  if (parsed.command === 'start') await start(parsed, supervisor)
   else if (parsed.command === 'doctor') await doctor(parsed)
   else if (parsed.command === 'calibrate') await calibrate(parsed)
   else if (parsed.command === 'casebook') await casebook(parsed)
   else if (parsed.command === 'evaluate') await evaluate(parsed)
   else if (parsed.command === 'setup') await setup(parsed)
+  else if (parsed.command === 'show') await show(parsed)
   else if (parsed.command === 'install-hooks') await updateHooks(parsed, false)
   else if (parsed.command === 'uninstall-hooks') await updateHooks(parsed, true)
   else if (parsed.command === 'open') {

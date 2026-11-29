@@ -25,8 +25,12 @@ function cookieValue(request: IncomingMessage): string | undefined {
 }
 
 export class BrowserSession {
-  private readonly sessionToken = randomToken()
+  private readonly sessionToken: string
   private readonly launchTokens = new Set<string>()
+
+  constructor(sessionToken: string = randomToken()) {
+    this.sessionToken = sessionToken
+  }
 
   createLaunchUrl(baseUrl: string, pathname = '/'): string {
     const url = new URL(pathname, baseUrl)

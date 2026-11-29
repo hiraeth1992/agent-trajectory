@@ -221,6 +221,7 @@ Hook 失败也不会阻断 Agent 会话。
 | --- | --- |
 | `agent-trajectory` | 启动或复用实例并打开页面 |
 | `agent-trajectory start --no-open` | 只启动本地服务 |
+| `agent-trajectory show` | 让运行中的实例打开页面并打印地址；没有运行中的实例则报错，不会启动新实例 |
 | `agent-trajectory doctor` | 检查 8 个来源和 Hook 状态 |
 | `agent-trajectory setup` | 交互式保存来源路径 |
 | `agent-trajectory install-hooks` | 为 DSH、Codex、ZCode 安装新会话联动 |
@@ -280,6 +281,8 @@ OpenCode / ZCode SQLite ------------------------> 只读 Worker ----+        |
 ## 安全与隐私
 
 - 服务只绑定 `127.0.0.1`，并校验 Host、端口和远端地址。
+- 网页访问需要浏览器会话 Cookie。`GET /api/health` 是唯一的例外：它只返回进程号和
+  忙碌状态，供本机的工作台中心（WorkbenchHub）做存活检查，同样校验 Host 和端口。
 - 客户端只能提交来源和 opaque session ID，不能提交任意本地路径。
 - 文件来源只扫描预设目录中的白名单文件；WorkBuddy、OpenCode 和 ZCode 数据库以只读
   模式打开。
@@ -307,6 +310,8 @@ npm run dev
 npm run build
 npm start
 ```
+
+由 WorkbenchHub 拉起时（设置了 `WORKBENCH_HUB_FILE`），服务会在工作台中心退出后自行停止。
 
 常用环境变量：
 

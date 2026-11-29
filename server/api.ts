@@ -571,7 +571,7 @@ async function routeApi(
     return true
   }
   if (url.pathname === '/api/health') {
-    sendJson(response, 200, { ok: true })
+    sendJson(response, 200, { ok: true, pid: process.pid, busy: false })
     return true
   }
   if (url.pathname === '/api/metrics') {

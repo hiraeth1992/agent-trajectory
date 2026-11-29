@@ -189,8 +189,14 @@ export async function startAgentTrajectoryServer(
       if (options.sessionActivationHub !== undefined
         && await options.sessionActivationHub.handleHook(request, response, url)) return
       const expectedOrigin = `http://${host}:${fallbackPort}`
+      // 存活探测只此一处免 Cookie、免令牌：调用方（如工作台中心）没有浏览器会话。
+      // Host、远端地址与端口的本地校验已在上面完成，其它路径的门禁不变。
+      const isHealthProbe = (request.method === 'GET' || request.method === 'HEAD')
+        && url.pathname === '/api/health'
       if (options.browserSession !== undefined) {
-        const authorization = options.browserSession.authorize(request, response, url)
+        const authorization = isHealthProbe
+          ? 'allowed'
+          : options.browserSession.authorize(request, response, url)
         if (authorization === 'handled') return
         if (authorization === 'rejected') {
           sendJson(response, 401, { error: 'browser authorization required' })

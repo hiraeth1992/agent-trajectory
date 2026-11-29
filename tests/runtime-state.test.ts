@@ -4,7 +4,10 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   acquireRuntimeLock,
+  readRuntimeState,
   runtimeLockFile,
+  runtimeStateFile,
+  writeRuntimeState,
 } from '../server/runtime-state'
 
 const roots: string[] = []
@@ -41,5 +44,41 @@ describe('runtime instance lock', () => {
 
     expect(lock).toBeDefined()
     await lock!.release()
+  })
+})
+
+describe('runtime instance state', () => {
+  it('persists and reads back an optional session token', async () => {
+    const root = await fs.mkdtemp(path.join(tmpdir(), 'agent-trajectory-state-'))
+    roots.push(root)
+
+    const base = {
+      pid: process.pid,
+      url: 'http://127.0.0.1:58865',
+      hookToken: 'hook-token',
+      startedAt: new Date(0).toISOString(),
+    }
+    await writeRuntimeState(root, { ...base, sessionToken: 'browser-token' })
+    expect((await readRuntimeState(root))?.sessionToken).toBe('browser-token')
+
+    await writeRuntimeState(root, base)
+    expect((await readRuntimeState(root))?.sessionToken).toBeUndefined()
+  })
+
+  it('keeps the state usable when the session token is malformed', async () => {
+    const root = await fs.mkdtemp(path.join(tmpdir(), 'agent-trajectory-state-'))
+    roots.push(root)
+    await fs.writeFile(runtimeStateFile(root), `${JSON.stringify({
+      pid: process.pid,
+      url: 'http://127.0.0.1:58865',
+      hookToken: 'hook-token',
+      sessionToken: 42,
+      startedAt: new Date(0).toISOString(),
+    })}\n`)
+
+    const state = await readRuntimeState(root)
+
+    expect(state).toBeDefined()
+    expect(state?.sessionToken).toBeUndefined()
   })
 })
