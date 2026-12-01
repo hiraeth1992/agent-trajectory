@@ -190,7 +190,6 @@ describe('waitForWorkbenchHub', () => {
       now: clock.now,
       sleep: async (ms, keepProcessAlive) => {
         await clock.sleep(ms, keepProcessAlive)
-        // 第一次轮询落空之后，Hub 才写出宣告文件
         await fs.writeFile(file, declaration(4242))
       },
       isAlive: processes.isAlive,
@@ -198,7 +197,6 @@ describe('waitForWorkbenchHub', () => {
     })
 
     expect(hub).toEqual({ pid: 4242, executable: 'WorkbenchHub' })
-    // 等待期间的休眠保持进程存活
     expect(clock.sleeps).toEqual([{ ms: 250, keepProcessAlive: true }])
     expect(processes.isAlive).toHaveBeenCalledTimes(1)
     expect(processes.executableName).toHaveBeenCalledWith(4242)
@@ -228,7 +226,6 @@ describe('waitForWorkbenchHub', () => {
 
     expect(hub).toEqual({ pid: 4242, executable: 'WorkbenchHub' })
     expect(clock.sleeps).toHaveLength(3)
-    // 内容不完整时不探测进程，只等
     expect(processes.isAlive).toHaveBeenCalledTimes(1)
   })
 
@@ -311,7 +308,6 @@ describe('waitForWorkbenchHub', () => {
       isAlive: processes.isAlive,
       executableName: processes.executableName,
     })).rejects.toThrow(WORKBENCH_HUB_UNAVAILABLE)
-    // 10 秒宽限内每 250ms 轮询一次
     expect(clock.sleeps).toHaveLength(40)
     expect([...new Set(clock.sleeps.map(entry => entry.ms))]).toEqual([250])
     expect(clock.now()).toBe(10_000)
@@ -369,7 +365,6 @@ describe('watchWorkbenchHub', () => {
     const processes = fakeProcesses()
     const onExit = vi.fn()
     await watched('hub-watch-dead', processes, onExit, async ({ clock }) => {
-      // Hub 仍在：每 2s 只核对存活，不重复查可执行文件名
       for (let check = 0; check < 3; check++) await clock.tick(onExit)
       expect(processes.isAlive).toHaveBeenCalledTimes(3)
       expect(processes.executableName).not.toHaveBeenCalled()
@@ -383,10 +378,8 @@ describe('watchWorkbenchHub', () => {
       await clock.tick(onExit)
       expect(onExit).toHaveBeenCalledTimes(1)
       expect(String(onExit.mock.calls[0]![0])).toContain('4242')
-      // 巡检已退出：不再休眠，也不再核对，之后再等也不会有第二次回调
       await new Promise(resolve => setTimeout(resolve, 20))
       expect(clock.sleeps).toHaveLength(4)
-      // 三次例行核对，加上发现进程消失的那一次
       expect(processes.isAlive).toHaveBeenCalledTimes(4)
       expect(onExit).toHaveBeenCalledTimes(1)
     })
@@ -401,7 +394,6 @@ describe('watchWorkbenchHub', () => {
       await fs.rm(file)
       await clock.tick(onExit)
       expect(onExit).toHaveBeenCalledTimes(1)
-      // 进程还活着也不算：宣告文件没了就是端消失
       expect(processes.table.has(4242)).toBe(true)
       expect(processes.isAlive).toHaveBeenCalledTimes(1)
     })
@@ -412,7 +404,6 @@ describe('watchWorkbenchHub', () => {
     processes.table.set(5151, 'node')
     const onExit = vi.fn()
     await watched('hub-watch-reused', processes, onExit, async ({ file, clock }) => {
-      // 进程号变了，但新进程不是声明的可执行文件：视为消失
       await fs.writeFile(file, declaration(5151))
       await clock.tick(onExit)
       expect(onExit).toHaveBeenCalledTimes(1)
@@ -428,12 +419,10 @@ describe('watchWorkbenchHub', () => {
     const onExit = vi.fn()
     await watched('hub-watch-follow', processes, onExit, async ({ file, clock }) => {
       await fs.writeFile(file, declaration(5151))
-      // 进程号变了：重新核对可执行文件名，通过后跟随新进程
       await clock.tick(onExit)
       expect(onExit).not.toHaveBeenCalled()
       expect(processes.executableName).toHaveBeenCalledTimes(1)
       expect(processes.executableName).toHaveBeenCalledWith(5151)
-      // 之后只核对新进程的存活
       await clock.tick(onExit)
       await clock.tick(onExit)
       expect(processes.executableName).toHaveBeenCalledTimes(1)
@@ -451,14 +440,12 @@ describe('watchWorkbenchHub', () => {
     const processes = fakeProcesses()
     const onExit = vi.fn()
     await watched('hub-watch-rewrite', processes, onExit, async ({ file, clock }) => {
-      // 原子替换途中读到空文件、半截 JSON：按“暂未就绪”处理，不报错也不触发关闭
       for (const partial of ['', '{"pid":4242,"exec', '{"pid":4242}']) {
         await fs.writeFile(file, partial)
         await clock.tick(onExit)
         expect(onExit).not.toHaveBeenCalled()
       }
       expect(processes.isAlive).not.toHaveBeenCalled()
-      // 恢复完整后照常核对
       await fs.writeFile(file, declaration(4242))
       await clock.tick(onExit)
       expect(processes.isAlive).toHaveBeenCalledTimes(1)
@@ -490,7 +477,6 @@ describe('watchWorkbenchHub', () => {
     await fs.writeFile(file, declaration(5151))
     const processes = fakeProcesses()
     processes.table.set(5151, 'WorkbenchHub')
-    // 新进程的可执行文件名查询挂起，直到测试放行
     let unblock!: () => void
     const gate = new Promise<void>(resolve => {
       unblock = resolve
@@ -511,9 +497,7 @@ describe('watchWorkbenchHub', () => {
     try {
       await clock.settled()
       clock.release()
-      // 进程号变了，巡检走到挂起的可执行文件名查询
       await vi.waitFor(() => expect(executableName).toHaveBeenCalledWith(5151))
-      // 核对途中先收到停止：放行后的“不符”不再回调
       watch.stop()
       unblock()
       await new Promise(resolve => setTimeout(resolve, 20))

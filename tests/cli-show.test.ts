@@ -176,7 +176,6 @@ describe('show command', () => {
 
     await runCli(['show', '--data-dir', dataRoot])
 
-    // 先 ping 确认实例在运行，再让它打开页面；两次都带上运行状态里的令牌
     expect(instance.requests).toEqual([
       {
         method: 'POST',
@@ -228,7 +227,6 @@ describe('start under WorkbenchHub', () => {
     })
 
     await nothingWasStarted(dataRoot)
-    // 运行锁已经放开，下一次启动可以立即重试
     const lock = await acquireRuntimeLock(dataRoot)
     expect(lock).toBeDefined()
     await lock!.release()

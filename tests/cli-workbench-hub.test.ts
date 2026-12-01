@@ -118,7 +118,6 @@ describe('start under WorkbenchHub', () => {
     await withHubFile(hubFile, async () => {
       const running = start({ dataRoot, root: path.dirname(hubFile) })
 
-      // 宽限期内 Hub 还没宣告：不写运行状态，也不报“已启动”
       await new Promise(resolve => setTimeout(resolve, 200))
       expect(await readRuntimeState(dataRoot)).toBeUndefined()
       expect(logs).toEqual([])
@@ -130,11 +129,9 @@ describe('start under WorkbenchHub', () => {
       const health = await fetch(`${state.url}/api/health`)
       expect(health.status).toBe(200)
       expect(await health.json()).toEqual({ ok: true, pid: process.pid, busy: false })
-      // 页面本身的 Cookie 门禁没有变化
       expect((await fetch(state.url)).status).toBe(401)
       expect(logs.join('\n')).toContain('已连接工作台中心（WorkbenchHub')
 
-      // 工作台中心退出并撤掉宣告文件
       await fs.rm(hubFile)
       await running
     })
@@ -143,7 +140,6 @@ describe('start under WorkbenchHub', () => {
     expect(await fs.stat(runtimeStateFile(dataRoot)).catch(() => undefined)).toBeUndefined()
     expect(await fs.stat(runtimeLockFile(dataRoot)).catch(() => undefined)).toBeUndefined()
     expect(logs.at(-1)).toContain('工作台中心已退出，工作台停止')
-    // 端口随之关闭，没有留下监听中的服务
     await expect(fetch(`${url}/api/health`)).rejects.toThrow()
   })
 
@@ -156,7 +152,6 @@ describe('start under WorkbenchHub', () => {
       const state = await waitUntilRunning(dataRoot)
       expect((await fetch(`${state.url}/api/health`)).status).toBe(200)
 
-      // 宣告文件换成了一个已经不存在的进程号
       await fs.writeFile(hubFile, `${JSON.stringify({ ...HUB, pid: 5151 })}\n`)
       await running
     })
@@ -170,7 +165,6 @@ describe('start under WorkbenchHub', () => {
     const { dataRoot, hubFile } = await workspace()
     const logs = captureLogs()
     await withHubFile(undefined, async () => {
-      // 没有宣告文件，也没有变量：不做存活检查，照常启动
       const running = start({ dataRoot, root: path.dirname(hubFile) })
       const state = await waitUntilRunning(dataRoot)
       await new Promise(resolve => setTimeout(resolve, TUNING.watchIntervalMs! * 5))

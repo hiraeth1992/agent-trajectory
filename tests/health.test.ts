@@ -122,18 +122,15 @@ describe('GET /api/health', () => {
   it('keeps the browser gate on every other path', async () => {
     const server = await startServer(new BrowserSession(SESSION_TOKEN))
     const gate = { error: 'browser authorization required' }
-    // 页面与其它 API 仍然需要 Cookie
     for (const pathname of ['/', '/api/sources', '/api/metrics', '/api/integrations/activations']) {
       const response = await send(server.url, 'GET', pathname)
       expect(response.status, pathname).toBe(401)
       expect(JSON.parse(response.body), pathname).toEqual(gate)
     }
-    // 只有这一个路径免 Cookie：多一个斜杠也不行
     for (const pathname of ['/api/health/', '/api/Health', '/api/healthz']) {
       const response = await send(server.url, 'GET', pathname)
       expect(response.status, pathname).toBe(401)
     }
-    // 只有 GET/HEAD 免 Cookie
     const post = await send(server.url, 'POST', '/api/health')
     expect(post.status).toBe(401)
     expect(JSON.parse(post.body)).toEqual(gate)
@@ -141,7 +138,6 @@ describe('GET /api/health', () => {
 
   it('keeps the same-origin mutation check for other methods', async () => {
     const server = await startServer(new BrowserSession(SESSION_TOKEN))
-    // 带 Cookie 但不是同源发起的变更请求，仍然被拒
     const response = await send(server.url, 'POST', '/api/health', COOKIE)
     expect(response.status).toBe(403)
     expect(JSON.parse(response.body)).toEqual({ error: 'forbidden cross-origin mutation' })
