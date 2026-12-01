@@ -8,10 +8,6 @@
 
 本地 Markdown tracker：spec 与票据写在 `.scratch/<feature>/`。见 `docs/agents/issue-tracker.md`。
 
-### Triage labels
-
-分诊角色到标签字符串的映射见 `docs/agents/triage-labels.md`。
-
 ### Domain docs
 
 single-context：根目录 `GLOSSARY.md` 与 `docs/adr/`，按需创建。见 `docs/agents/domain.md`。
