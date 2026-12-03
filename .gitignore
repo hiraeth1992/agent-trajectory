@@ -11,3 +11,7 @@ dist-cli/
 
 # Generated from private local agent sessions. Keep this evidence local.
 evidence/real-source-verification.json
+
+# Local issue tracker notes (.scratch/, see docs/agents/issue-tracker.md) stay on this
+# machine: this is a public repository, never publish them.
+.scratch/

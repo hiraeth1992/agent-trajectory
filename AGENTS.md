@@ -6,7 +6,7 @@
 
 ### Issue tracker
 
-本地 Markdown tracker：spec 与票据写在 `.scratch/<feature>/`。见 `docs/agents/issue-tracker.md`。
+本地 Markdown tracker：spec 与票据写在 `.scratch/<feature>/`，只留本机、不入库。见 `docs/agents/issue-tracker.md`。
 
 ### Domain docs
 
