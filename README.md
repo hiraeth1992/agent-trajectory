@@ -311,7 +311,7 @@ npm run build
 npm start
 ```
 
-由 WorkbenchHub 拉起时（设置了 `WORKBENCH_HUB_FILE`），服务会在工作台中心退出后自行停止。
+由 WorkbenchHub 统一托管时，构建完成后运行 `workbench-hub register <项目目录>`（搬迁目录后加 `--replace`）即可完成协议检测并接入；设置了 `WORKBENCH_HUB_FILE` 时，服务会在确认工作台中心就绪后启动，并在中心退出后自行停止，日志位于 `~/Library/Logs/AgentTrajectory/stdout.log` 与 `stderr.log`。
 
 常用环境变量：
 

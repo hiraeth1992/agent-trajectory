@@ -1,0 +1,22 @@
+{
+  "protocolVersion": 1,
+  "id": "trajectory",
+  "name": "轨迹评测工作台",
+  "icon": "activity",
+  "program": ["node", "{repo}/dist-cli/agent-trajectory.mjs", "--port", "{port}", "--no-open"],
+  "workingDirectory": "{home}",
+  "openCommand": ["node", "{repo}/dist-cli/agent-trajectory.mjs", "show"],
+  "urlSchemes": ["agent-trajectory"],
+  "requires": [
+    { "path": "node", "executable": true },
+    { "path": "{repo}/dist-cli/agent-trajectory.mjs" },
+    { "path": "{repo}/dist-cli/dist/index.html" }
+  ],
+  "missingHint": "请先在项目目录运行 npm ci 和 npm run build。",
+  "port": 58865,
+  "healthPath": "/api/health",
+  "logs": {
+    "out": "~/Library/Logs/AgentTrajectory/stdout.log",
+    "err": "~/Library/Logs/AgentTrajectory/stderr.log"
+  }
+}
