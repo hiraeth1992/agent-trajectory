@@ -20,13 +20,14 @@ npm run dev
 ```bash
 npm test
 npm run build
-npm audit
+npm audit --registry=https://registry.npmjs.org
 ```
 
 ## 修改准则
 
-- 所有来源适配器及常规查看、评测路径都必须保持只读。它们不得对 DSH、Codex 或
-  ZCode 执行写入、注入、解密或工具调用。
+- 所有来源适配器及常规查看、评测路径都必须保持只读。它们不得对任何已支持来源
+  （DSH、Codex、Claude Code、Doubao Work、WorkBuddy、Qoder、OpenCode 或 ZCode）
+  执行写入、注入、解密或工具调用。
 - `install-hooks` 和 `uninstall-hooks` 是唯二可以修改上游配置的路径。它们只能在用户
   显式执行命令后运行，只能修改标记为 Agent Trajectory 激活 Hook 的条目，并且必须使用
   经过回滚测试的文件事务。不得将此例外用于会话内容、Agent 控制、工具执行或隐式设置。

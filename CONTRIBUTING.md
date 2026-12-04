@@ -21,14 +21,15 @@ Before submitting a change, run:
 ```bash
 npm test
 npm run build
-npm audit
+npm audit --registry=https://registry.npmjs.org
 ```
 
 ## Change guidelines
 
 - Keep all source adapters and ordinary view/evaluation paths read-only. They
-  must not write, inject, decrypt, or execute tools against DSH, Codex, or
-  ZCode.
+  must not write, inject, decrypt, or execute tools against any supported
+  source (DSH, Codex, Claude Code, Doubao Work, WorkBuddy, Qoder, OpenCode,
+  or ZCode).
 - `install-hooks` and `uninstall-hooks` are the only upstream-configuration
   write paths. They run only after an explicit user command, may modify only
   entries marked as Agent Trajectory activation hooks, and must use a

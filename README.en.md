@@ -376,7 +376,7 @@ npm run build
 npm start
 ```
 
-When launched by WorkbenchHub (with `WORKBENCH_HUB_FILE` set), the service stops itself once the hub exits.
+When managed by WorkbenchHub, run `workbench-hub register <project-dir>` (add `--replace` if the directory moved) after building to pass protocol verification and register the workbench. When `WORKBENCH_HUB_FILE` is set, the service waits for WorkbenchHub readiness before starting and stops itself once the hub exits; logs are written to `~/Library/Logs/AgentTrajectory/stdout.log` and `stderr.log`.
 
 Common environment variables:
 

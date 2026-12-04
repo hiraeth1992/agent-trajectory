@@ -6,8 +6,12 @@
 
 ### Issue tracker
 
-本地 Markdown tracker：spec 与票据写在 `.scratch/<feature>/`，只留本机、不入库。见 `docs/agents/issue-tracker.md`。
+本地 Markdown tracker：spec 与票据写在 `.scratch/<feature-slug>/`（不入库）。见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+默认五个 triage 角色（`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`）。见 `docs/agents/triage-labels.md`。
 
 ### Domain docs
 
-single-context：根目录 `GLOSSARY.md` 与 `docs/adr/`，按需创建。见 `docs/agents/domain.md`。
+single-context：根目录 `GLOSSARY.md` 与 `docs/adr/`。见 `docs/agents/domain.md`。
